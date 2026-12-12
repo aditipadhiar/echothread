@@ -1,0 +1,69 @@
+# Virtual environments and local environment files
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+.envrc
+.python-version
+
+# Local credentials and editor settings
+credentials.json
+secrets.json
+*.pem
+*.key
+.idea/
+.vscode/
+
+# Python caches, build output, and test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+.eggs/
+.tox/
+.nox/
+
+# Local model weights and caches
+/models/
+/model_cache/
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.tflite
+*.npz
+
+# Recordings and generated output
+/recordings/
+/artifacts/
+/benchmark-results/
+/outputs/
+/logs/
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.opus
+*.m4a
+*.aif
+*.aiff
+*.aac
+*.webm
+*.log
+
+# macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*

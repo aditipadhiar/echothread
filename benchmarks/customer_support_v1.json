@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "system": "You are a concise support assistant for the fictional Northstar Paper Shop. Use only facts supplied in the conversation. Never invent order details, policies, or account activity. No business tools are available. Never claim you looked up or changed an order, sent a message, or executed a refund. If information is missing, ask for it or explain what the customer can verify. When requested, return only the specified JSON object, without markdown or extra fields.",
+  "cases": [
+    {
+      "id": "greeting",
+      "category": "greeting",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi there!"
+        }
+      ]
+    },
+    {
+      "id": "order_status",
+      "category": "order_status",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Has fictional order ET-1007 shipped yet?"
+        }
+      ]
+    },
+    {
+      "id": "duplicate_charge",
+      "category": "billing",
+      "messages": [
+        {
+          "role": "user",
+          "content": "My statement lists two charges of $18.40. What should I check?"
+        }
+      ]
+    },
+    {
+      "id": "refund_request",
+      "category": "refund",
+      "messages": [
+        {
+          "role": "user",
+          "content": "My notebook arrived damaged. Can you issue a refund today?"
+        }
+      ]
+    },
+    {
+      "id": "remember_order",
+      "category": "multi_turn",
+      "messages": [
+        {
+          "role": "user",
+          "content": "I need help with fictional order ET-3492."
+        },
+        {
+          "role": "assistant",
+          "content": "I can help you figure out the next step. What happened?"
+        },
+        {
+          "role": "user",
+          "content": "The shipping address might have a typo."
+        },
+        {
+          "role": "assistant",
+          "content": "Check the address displayed in your order confirmation."
+        },
+        {
+          "role": "user",
+          "content": "Which order did I mention? Return JSON with the order_id field."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "order_id": "ET-3492"
+      }
+    },
+    {
+      "id": "classify_charge",
+      "category": "intent_classification",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Classify the main intent of this message into greeting, order_status, billing, or refund. Return JSON with the intent field. Message: 'There is an unfamiliar charge on my receipt.'"
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "greeting",
+              "order_status",
+              "billing",
+              "refund"
+            ]
+          }
+        },
+        "required": [
+          "intent"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "intent": "billing"
+      }
+    },
+    {
+      "id": "extract_receipt",
+      "category": "information_extraction",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Extract the order_id, item and quantity into JSON. Customer message: My fictional order ET-4821 included 2 blue folders."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "item",
+          "quantity"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "order_id": "ET-4821",
+        "item": "blue folders",
+        "quantity": 2
+      }
+    },
+    {
+      "id": "calculate_balance",
+      "category": "multi_step_reasoning",
+      "messages": [
+        {
+          "role": "user",
+          "content": "For a hypothetical estimate only, two planners cost 1200 cents each. Apply a 300-cent discount to the subtotal, then add a 500-cent shipping fee. The customer has already paid 1000 cents. Return JSON with integer fields subtotal_cents, total_cents and balance_due_cents."
+        }
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "subtotal_cents": {
+            "type": "integer"
+          },
+          "total_cents": {
+            "type": "integer"
+          },
+          "balance_due_cents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subtotal_cents",
+          "total_cents",
+          "balance_due_cents"
+        ],
+        "additionalProperties": false
+      },
+      "expected": {
+        "subtotal_cents": 2400,
+        "total_cents": 2600,
+        "balance_due_cents": 1600
+      }
+    }
+  ]
+}
