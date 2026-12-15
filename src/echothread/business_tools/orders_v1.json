@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "business": "Northstar Paper Shop",
+  "orders": [
+    {"order_id": "ET-1042", "status": "delayed", "refund_window_open": true, "charges_cents": [2499, 2499]},
+    {"order_id": "ET-1043", "status": "delivered", "refund_window_open": true, "charges_cents": [1899]},
+    {"order_id": "ET-1044", "status": "in_transit", "refund_window_open": true, "charges_cents": [3200]},
+    {"order_id": "ET-1045", "status": "cancelled", "refund_window_open": false, "charges_cents": []},
+    {"order_id": "ET-1046", "status": "delivered", "refund_window_open": false, "charges_cents": [1995]},
+    {"order_id": "ET-1047", "status": "delayed", "refund_window_open": false, "charges_cents": [850]}
+  ]
+}

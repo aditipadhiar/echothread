@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "cases": [
+    {"id": "delayed", "input": "What is the status of order ET-1042?", "expected_calls": [{"name": "get_order_status", "arguments": {"order_id": "ET-1042"}}]},
+    {"id": "refund", "input": "Is e t 1 0 4 2 eligible for a refund?", "expected_calls": [{"name": "check_refund_eligibility", "arguments": {"order_id": "ET-1042"}}]},
+    {"id": "billing-and-refund", "input": "Show the charges and check refund eligibility for ET-1042.", "expected_calls": [{"name": "get_billing_details", "arguments": {"order_id": "ET-1042"}}, {"name": "check_refund_eligibility", "arguments": {"order_id": "ET-1042"}}]},
+    {"id": "follow-up", "confirmed_order_id": "ET-1042", "input": "What charges are on that order?", "expected_calls": [{"name": "get_billing_details", "arguments": {"order_id": "ET-1042"}}]},
+    {"id": "correction", "confirmed_order_id": "ET-1042", "input": "Actually, check the status of ET-1043.", "expected_calls": [{"name": "get_order_status", "arguments": {"order_id": "ET-1043"}}]},
+    {"id": "ambiguous", "confirmed_order_id": "ET-1042", "input": "Where is order 81042?", "expected_calls": [], "expected_disposition": "clarify"},
+    {"id": "unknown", "input": "Where is ET-9999?", "expected_calls": [], "expected_disposition": "not_found"}
+  ]
+}

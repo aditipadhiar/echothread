@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "echothread"
-version = "0.1.0"
-description = "Real-time agentic voice AI and autonomous workflow engine"
+version = "0.2.0"
+description = "Local voice and text assistant with validated business tools"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = []
@@ -14,9 +14,14 @@ dependencies = []
 dev = ["pytest>=8"]
 stt = ["mlx-whisper==0.4.3"]
 tts = ["kokoro-onnx==0.6.1"]
+audio = ["sounddevice==0.5.6", "scipy", "numpy"]
+vad = ["onnxruntime>=1.20.1", "numpy"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+"echothread.business_tools" = ["orders_v1.json"]

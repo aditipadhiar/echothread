@@ -16,7 +16,7 @@ from echothread.voice_pipeline import (
 )
 
 
-def add_provider_options(parser: argparse.ArgumentParser) -> None:
+def add_provider_options(parser: argparse.ArgumentParser, *, stream_option: bool = True) -> None:
     parser.add_argument("--stt-model", type=Path, default=Path("models/whisper-base-mlx"),
                         help="Downloaded MLX Whisper model directory")
     parser.add_argument("--stt-language", default=DEFAULT_LANGUAGE)
@@ -28,7 +28,10 @@ def add_provider_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--keep-alive", default="5m")
     parser.add_argument("--timeout", type=float, default=120.0, help="LLM socket inactivity seconds")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
-    parser.add_argument("--llm-stream", action=argparse.BooleanOptionalAction, default=True)
+    if stream_option:
+        parser.add_argument("--llm-stream", action=argparse.BooleanOptionalAction, default=True)
+    else:
+        parser.set_defaults(llm_stream=True)
     parser.add_argument("--tts-model", type=Path, default=DEFAULT_TTS_MODEL)
     parser.add_argument("--tts-voices", type=Path, help="Local Kokoro voice pack")
     parser.add_argument("--tts-voice", default=DEFAULT_VOICE)
@@ -36,21 +39,27 @@ def add_provider_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--tts-language", default="en-us")
 
 
-def build_pipeline(args: argparse.Namespace) -> tuple[VoicePipeline, dict]:
-    model = args.stt_model.expanduser().resolve()
-    if not (model / "config.json").is_file():
-        raise ValueError(f"Supply a downloaded MLX Whisper model directory: {model}")
-    llm = OllamaProvider(args.endpoint, args.timeout)
+def build_ollama(model: str, endpoint: str, timeout: float) -> tuple[OllamaProvider, str, dict]:
+    llm = OllamaProvider(endpoint, timeout)
     server_version = llm.server_version()
     installed = next((
         item for item in llm.model_inventory()
-        if (item.get("model") or item.get("name")) == args.llm_model
+        if (item.get("model") or item.get("name")) == model
         and not item.get("remote_host") and not item.get("remote_model")
     ), None)
     if installed is None:
-        raise LLMError(f"Model {args.llm_model!r} is absent from Ollama's local inventory. Run ollama list.")
+        raise LLMError(f"Model {model!r} is absent from Ollama's local inventory. Run ollama list.")
+    return llm, server_version, installed
+
+
+def build_providers(
+    args: argparse.Namespace,
+) -> tuple[MLXWhisperRecognizer, OllamaProvider, KokoroSynthesizer, dict]:
+    model = args.stt_model.expanduser().resolve()
+    if not (model / "config.json").is_file():
+        raise ValueError(f"Supply a downloaded MLX Whisper model directory: {model}")
+    llm, server_version, installed = build_ollama(args.llm_model, args.endpoint, args.timeout)
     tts = KokoroSynthesizer(args.tts_model, args.tts_voices)
-    pipeline = VoicePipeline(MLXWhisperRecognizer(str(model), args.stt_language), llm, tts)
     configuration = {
         key: getattr(args, key) for key in (
             "stt_language", "llm_model", "system_prompt", "temperature", "context_length",
@@ -62,7 +71,12 @@ def build_pipeline(args: argparse.Namespace) -> tuple[VoicePipeline, dict]:
         stt_model=str(model), tts_model=str(tts.model_path), tts_voices=str(tts.voices_path),
         llm_model_metadata=installed, ollama_server=server_version,
     )
-    return pipeline, configuration
+    return MLXWhisperRecognizer(str(model), args.stt_language), llm, tts, configuration
+
+
+def build_pipeline(args: argparse.Namespace) -> tuple[VoicePipeline, dict]:
+    recognizer, llm, tts, configuration = build_providers(args)
+    return VoicePipeline(recognizer, llm, tts), configuration
 
 
 def run_attempt(

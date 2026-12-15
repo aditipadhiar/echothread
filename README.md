@@ -1,67 +1,147 @@
 # EchoThread
 
-**Real-Time Agentic Voice AI & Autonomous Workflow Engine**
+**Connecting Conversations to Actions**
 
-*Connecting Conversations to Actions.*
+EchoThread is a local, turn-based voice and text assistant for a fictional e-commerce store. It turns a spoken request into a validated plan, runs read-only business tools, and speaks a concise reply from the returned records. The tool-enabled assistant was demonstrated on an Apple M1 MacBook Pro with 16 GB unified memory.
 
-## Project statement
+[Run the demo](#run-locally) · [Validation results](#validation) · [Architecture](#architecture) · [Repository structure](#repository-structure)
 
-EchoThread is a local-first voice AI project for turning spoken conversations into business actions. Its first planned demonstration is customer support using simulated enterprise data and APIs.
+## What works
 
-## Problem statement
+- **Voice turns** with microphone capture, speech endpoint detection, local transcription, synthesis, and speaker playback.
+- **Grounded support answers** using six versioned synthetic orders and a registry limited to three distinct, read-only calls per turn.
+- **Session context** for follow-up questions, with clarification on malformed or unknown identifiers and support for explicit corrections.
+- **Text diagnostics** using the same agent, plus an existing no-tools voice mode and separate component benchmarks.
 
-A customer may explain a problem, ask for an account lookup, and change their request while work is underway. A support agent needs to preserve context across those turns, adapt pending actions when interrupted, and explain what happened in a spoken response.
+## Architecture
 
-## Proposed capabilities
+```mermaid
+flowchart LR
+    Mic[Microphone] --> VAD[Silero VAD and endpoint detection]
+    VAD --> STT[MLX Whisper]
+    STT --> A[Agent and session history]
+    Text[Text CLI] --> A
+    A --> LLM[Ollama JSON plan]
+    LLM --> Gate[Validate tool calls and order ID]
+    Gate --> Tools[Read-only tools and synthetic records]
+    Tools --> Reply[Render reply from tool results]
+    Reply --> Terminal[Terminal]
+    Reply --> TTS[Kokoro TTS]
+    TTS --> Speaker[Speaker]
+```
 
-- Transcribe speech and produce natural spoken responses with local models.
-- Track conversation context across turns and handle interruptions during playback or workflow execution.
-- Plan and revise multi-step workflows against simulated business APIs.
-- Evaluate response latency, interruption handling, and workflow correctness using repeatable scenarios.
+The voice path is half-duplex. Capture closes before inference and reopens after playback. Ollama selects tools through structured JSON. EchoThread validates the plan and renders the final answer from tool results.
 
-## Proposed architecture
+| Layer | Technology |
+| --- | --- |
+| Runtime and audio | Python 3.12, sounddevice, PortAudio/Core Audio |
+| Voice detection | Silero VAD v6.2, ONNX Runtime CPU |
+| Transcription | Whisper Base via MLX, FFmpeg for WAV input |
+| Tool planning | Local Ollama with Llama 3.2 by default, Qwen 2.5 available explicitly |
+| Synthesis | Kokoro-82M via ONNX Runtime, `af_heart` |
 
-Audio would enter through LiveKit and WebRTC. Silero VAD would detect speech, MLX Whisper would transcribe it, and Kokoro would synthesize replies. An agent built with LangGraph and backed by Ollama would use conversation state to plan actions and call simulated business tools. FastAPI and a React/TypeScript client are candidates for the service and interface layers.
+### Business tools
 
-Each component is provisional. Feasibility testing on the target Apple Silicon machine will guide adoption and integration.
+| Tool | Reads |
+| --- | --- |
+| `get_order_status(order_id)` | Delivery or cancellation status |
+| `check_refund_eligibility(order_id)` | Eligibility and reason under fixed synthetic rules |
+| `get_billing_details(order_id)` | Settled charges in integer cents and currency |
 
-## Development roadmap
+A refund check performs no transaction. See the [synthetic orders](src/echothread/business_tools/orders_v1.json) and [tool contract fixtures](benchmarks/business_tool_selection_v1.json).
 
-1. **Phase 1.3 · Repository foundation.** Establish the Python package, development environment, and import smoke test.
-2. **Phase 1.4 · Local speech recognition.** Add file-based MLX Whisper transcription and reproducible benchmarking. Validate speech recognition on the target M1 and document the initial model choice.
-3. **Phase 1.5 · Local speech synthesis.** Add Kokoro-82M WAV output and a reproducible synthesis benchmark.
-4. **Phase 1.6 · Local language model.** Implement Ollama chat and benchmark latency and objective tasks across installed models.
-5. **Phase 1.7 · File-based voice feasibility.** Connect STT, LLM, and TTS in a sequential voice-to-voice pipeline and measure it on the target Mac.
-6. **Conversation loop.** Integrate audio input and playback, conversation state, and interruption handling.
-7. **Workflow demonstration.** Add simulated enterprise tools, execution planning, and replanning.
-8. **Interface and evaluation.** Validate transport and service choices, build the demo interface, and run repeatable end-to-end scenarios.
+### Example from live validation
 
-## Local-first design principles
+> **User:** Can you check the status of order ET-1042?
+>
+> **Outcome:** ET-1042 was delayed.
+>
+> **User:** What charges are on that order and is it eligible for a refund?
+>
+> **Outcome:** It had two settled charges of $24.99 each and was eligible for a refund.
 
-- Keep inference and development data on the local machine.
-- Use simulated enterprise data and APIs for the demonstration.
-- Keep secrets in local configuration outside version control.
-- Keep component boundaries explicit, type public interfaces, and test behavior incrementally.
-- Adopt dependencies after feasibility testing. The project requires zero paid APIs or cloud services.
+Outcomes are summarized from the user-reported session. The assistant reused the verified order ID and also repeated the status lookup on turn two.
 
-## Current implementation status
+## Validation
 
-Phase 1.4 implements local PCM WAV transcription, audio validation, and a JSON benchmark CLI. Whisper Base with MLX is the provisional STT model for the initial voice pipeline. On the Apple M1, the corrected benchmark completed 10 of 10 attempts across two recordings, with 0.00% mean WER and CER, 208 ms warm mean latency, and 243 ms warm p95. These results are limited to the two benchmark recordings. Live audio and streaming remain planned.
+| Check | Result |
+| --- | --- |
+| Deterministic tests | 206 passed |
+| Live tool-enabled voice session | 2 completed turns, with an order-ID follow-up |
+| Live tool-enabled processing | 9.946 s and 14.491 s, excluding playback |
+| Earlier WAV-to-WAV baseline | 10/10 successful, 7.623 s subsequent mean |
+| Silero file benchmark | 6/6 successful, 0.171 ms subsequent mean ONNX call |
 
-[Benchmark results and methodology](docs/stt-benchmark.md) · [Local STT setup](docs/stt.md)
+The live metrics are user-reported observations. Component and file-based timings have different boundaries. The results do not establish general tool-selection accuracy or low-latency conversation. [MVP validation](docs/mvp-validation.md) · [WAV pipeline benchmark](docs/voice-pipeline-benchmark.md) · [VAD benchmark](docs/vad-benchmark.md) · [Phase 1 benchmarks](docs/phase-1-feasibility.md)
 
-Phase 1.5 implements local 24 kHz mono WAV synthesis with Kokoro-82M via ONNX. The provisional US English `af_heart` configuration completed 10 of 10 attempts across two texts, with a 1.81 s first call, 596 ms warm mean, 690 ms warm p95, and 0.274× warm RTF. The independently measured STT and TTS warm means sum to 803 ms. Phase 1.7 measured sequential WAV-to-WAV latency. Real-time voice latency and time to first audio remain unmeasured. [TTS benchmark](docs/tts-benchmark.md) · [TTS setup](docs/tts.md)
+## Run locally
 
-Phase 1.6 implements local Ollama chat with text streaming, structured JSON, and a synthetic customer-support benchmark for Llama 3.2 and Qwen 2.5. The M1 comparison completed all 48 attempts. Llama averaged 203 ms to first visible text on subsequent calls with 50% objective accuracy. Qwen averaged 460 ms with 75% objective accuracy. Both reached 100% schema validity on structured attempts. Llama is provisional for latency-sensitive conversation, and Qwen remains a candidate for complex structured tasks. [LLM benchmark](docs/llm-benchmark.md) · [LLM setup](docs/llm.md)
-
-Phase 1.7 implements a sequential local WAV-to-WAV pipeline using Whisper Base, Ollama, and Kokoro. It defaults to Llama 3.2 and reports stage timings, validated output WAV metadata, and failures. Phase 1 is complete. The live integrated run completed 10/10 attempts with validated WAVs and 0% WER and CER on two retained recordings. Subsequent mean latency was 7,622.54 ms and p95 was 7,889.44 ms, missing the targets below 2 and 3 seconds. Functional file-based feasibility is established. Real-time performance remains unproven. [Voice benchmark](docs/voice-pipeline-benchmark.md) · [Phase 1 feasibility summary](docs/phase-1-feasibility.md) · [Voice pipeline setup](docs/voice-pipeline.md)
-
-## Development setup
-
-From the repository root with Python 3.12 available:
+Use native Python 3.12 on Apple Silicon macOS for the validated voice setup. Install [Ollama](https://ollama.com/download) and FFmpeg, then run from the repository root:
 
 ```sh
+brew install ffmpeg
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -e '.[dev]'
-.venv/bin/python -m pytest
+.venv/bin/python -m pip install -e '.[dev,stt,tts,audio,vad]'
 ```
+
+With the Ollama app or local server running, pull Llama. Qwen is optional.
+
+```sh
+ollama pull llama3.2:latest
+# Optional alternate planner
+ollama pull qwen2.5:7b
+ollama list
+```
+
+For voice, download the local artifacts once. The file names below match the CLI defaults.
+
+```sh
+mkdir -p models/kokoro-82m models/silero-vad-v6.2
+.venv/bin/python -c 'from huggingface_hub import snapshot_download; snapshot_download("mlx-community/whisper-base-mlx", local_dir="models/whisper-base-mlx")'
+curl -fL --retry 2 -o models/kokoro-82m/kokoro-v1.0.onnx \
+  https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx
+curl -fL --retry 2 -o models/kokoro-82m/voices-v1.0.bin \
+  https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
+curl -fL --retry 2 -o models/silero-vad-v6.2/silero_vad.onnx \
+  https://raw.githubusercontent.com/snakers4/silero-vad/v6.2/src/silero_vad/data/silero_vad.onnx
+```
+
+### Text and voice demos
+
+```sh
+.venv/bin/python scripts/run_business_agent.py --llm-model llama3.2:latest --history-turns 6
+.venv/bin/python scripts/run_voice_assistant.py --business-tools --llm-model llama3.2:latest --max-turns 2
+```
+
+Grant microphone permission if prompted. Wait for **Listening** before speaking and **Listening again** before the follow-up. Use Ctrl+C to exit voice mode or `/exit` in text mode. [Audio setup and device selection](docs/audio-engine.md) · [Agent demo and configuration](docs/agentic-mvp.md)
+
+### Tests
+
+```sh
+.venv/bin/python -m pytest --ignore=tests/integration
+.venv/bin/python -m pip check
+```
+
+The deterministic suite uses synthetic inputs and mocked hardware and model providers. The integration tests are opt-in.
+
+## Repository structure
+
+| Path | Contents |
+| --- | --- |
+| [`src/echothread/`](src/echothread/) | Audio I/O, VAD, STT, LLM, TTS, conversation history, and orchestration |
+| [`scripts/`](scripts/) | Demo CLIs, audio diagnostics, and benchmarks |
+| [`benchmarks/`](benchmarks/) | Versioned synthetic evaluation datasets |
+| [`tests/`](tests/) | Deterministic suite and opt-in integration tests |
+| [`docs/`](docs/) | Architecture, setup, and validation reports |
+
+## Limitations and roadmap
+
+The MVP handles one synthetic order per turn. Spoken IDs can be mistranscribed, and the planner can select unnecessary lookups. Full-duplex conversation, barge-in, streaming TTS, autonomous workflows, and persistent customer data are outside this release.
+
+Future work includes broader tool-selection evaluation, reducing excess calls and response time, measuring time to first audible output, and evaluating incremental audio processing and interruption handling.
+
+## License
+
+Original EchoThread code is available under the [MIT License](LICENSE).
+Third-party models and dependencies retain their own licenses. This repository
+does not distribute third-party model weights or binaries.
